@@ -10,11 +10,24 @@ var startupDefault chan struct{}
 // so WaitForPanelDefault can hold back a reader. Call it once, before the GTK
 // application is created.
 func StartPanelDefault(step func()) {
-	go step()
+	done := make(chan struct{})
+	startupDefault = done
+	go func() {
+		defer close(done)
+		step()
+	}()
 }
 
 // WaitForPanelDefault blocks until the step given to StartPanelDefault has
 // finished, or until ctx ends. It returns at once when no step was started.
 func WaitForPanelDefault(ctx context.Context) error {
-	return nil
+	if startupDefault == nil {
+		return nil
+	}
+	select {
+	case <-startupDefault:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
